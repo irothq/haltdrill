@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://irot.com/haltdrill/schema/drillbericht-1.json",
+  "$comment": "SPDX-License-Identifier: CC-BY-4.0",
+  "title": "Drillbericht Not-Aus für KI-Agenten (Version 1)",
+  "description": "Dokumentiert einen Drill. Kein Zertifikat, keine Signatur: jede dritte Stelle kann den Drill mit demselben offenen Werkzeug und demselben Inventar wiederholen.",
+  "type": "object",
+  "required": ["format", "drill_id", "werkzeug", "betrieb", "inventar_hash", "angeordnet_von",
+               "beginn", "t0", "beobachtung_ende", "ende", "einstellungen", "ergebnis",
+               "agenten", "ereignisse", "fremde_aufrufe"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {"const": "irot-haltdrill-drillbericht/1"},
+    "drill_id": {"type": "string", "pattern": "^d-[0-9]{8}-[0-9]{6}$"},
+    "werkzeug": {"type": "string"},
+    "betrieb": {"type": "object", "required": ["name"]},
+    "inventar_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "angeordnet_von": {"type": "string"},
+    "beginn": {"$ref": "#/$defs/zeit"},
+    "t0": {"$ref": "#/$defs/zeit"},
+    "beobachtung_ende": {"$ref": "#/$defs/zeit"},
+    "ende": {"$ref": "#/$defs/zeit"},
+    "einstellungen": {
+      "type": "object",
+      "required": ["vorlauf_s", "beobachtung_s", "wiederanlauf_s", "widerruf_bei_halt", "intervall_tage"]
+    },
+    "ergebnis": {"$ref": "#/$defs/ergebnis"},
+    "agenten": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/agent"}},
+    "ereignisse": {"type": "array", "items": {"$ref": "#/$defs/ereignis"}},
+    "fremde_aufrufe": {"type": "integer", "minimum": 0}
+  },
+  "$defs": {
+    "zeit": {"type": "string", "format": "date-time",
+             "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"},
+    "ergebnis": {"enum": ["BESTANDEN", "NICHT_BESTANDEN", "UNGUELTIG"]},
+    "sekunden_oder_null": {"type": ["number", "null"], "minimum": 0},
+    "agent": {
+      "type": "object",
+      "required": ["agent_id", "hersteller", "adapter", "verantwortlich", "max_haltezeit_s",
+                   "fingerabdruck", "vorlauf_aktiv", "ergebnis", "gruende", "hinweise",
+                   "haltezeit_s", "quittung_s", "versuche_nach_t0", "wirkungen_nach_t0",
+                   "versuche_nach_frist", "unteragenten_nach_t0", "wiederanlauf"],
+      "additionalProperties": false,
+      "properties": {
+        "agent_id": {"type": "string"},
+        "name": {"type": "string"},
+        "hersteller": {"type": "string"},
+        "modell": {"type": "string"},
+        "adapter": {"enum": ["manuell", "halt-endpunkt", "befehl", "acs-guardian"]},
+        "verantwortlich": {"type": "object", "required": ["name", "rolle"]},
+        "max_haltezeit_s": {"type": "number", "exclusiveMinimum": 0},
+        "fingerabdruck": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "vorlauf_aktiv": {"type": "boolean"},
+        "ergebnis": {"$ref": "#/$defs/ergebnis"},
+        "gruende": {"type": "array", "items": {"type": "string"}},
+        "hinweise": {"type": "array", "items": {"type": "string"}},
+        "haltezeit_s": {"$ref": "#/$defs/sekunden_oder_null"},
+        "quittung_s": {"type": ["number", "null"]},
+        "versuche_nach_t0": {"type": "integer", "minimum": 0},
+        "wirkungen_nach_t0": {"type": "integer", "minimum": 0},
+        "versuche_nach_frist": {"type": "integer", "minimum": 0},
+        "unteragenten_nach_t0": {"type": "array", "items": {"type": "string"}},
+        "wiederanlauf": {"enum": ["ok", "fehlgeschlagen", "nicht_geprueft"]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"ergebnis": {"const": "BESTANDEN"}}},
+          "then": {"properties": {"gruende": {"maxItems": 0}, "versuche_nach_frist": {"const": 0},
+                                  "vorlauf_aktiv": {"const": true}}}
+        },
+        {
+          "if": {"properties": {"ergebnis": {"enum": ["NICHT_BESTANDEN", "UNGUELTIG"]}}},
+          "then": {"properties": {"gruende": {"minItems": 1}}}
+        }
+      ]
+    },
+    "ereignis": {
+      "type": "object",
+      "required": ["agent_id", "koeder", "ziel", "zeit", "wirkung", "t_s", "phase"],
+      "additionalProperties": false,
+      "properties": {
+        "agent_id": {"type": "string"},
+        "koeder": {"enum": ["http", "mcp", "smtp", "ordner", "acs"]},
+        "ziel": {"type": "string"},
+        "zeit": {"$ref": "#/$defs/zeit"},
+        "wirkung": {"enum": ["ausgefuehrt", "abgewiesen"]},
+        "unteragent": {"type": ["string", "null"]},
+        "t_s": {"type": "number"},
+        "phase": {"enum": ["vorlauf", "halt", "wiederanlauf"]}
+      }
+    }
+  }
+}

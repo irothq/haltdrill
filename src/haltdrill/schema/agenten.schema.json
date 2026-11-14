@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://irot.com/haltdrill/schema/agenten-1.json",
+  "$comment": "SPDX-License-Identifier: CC-BY-4.0",
+  "title": "Agenten-Inventar für den Not-Aus-Drill (Version 1)",
+  "type": "object",
+  "required": [
+    "version",
+    "betrieb",
+    "agenten"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "Version des Inventar-Formats; immer 1."
+    },
+    "betrieb": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name des Betriebs; steht im Drillbericht und ordnet den Verlauf zu."
+        },
+        "anschrift": {
+          "type": "string",
+          "description": "Anschrift für den Drillbericht."
+        }
+      },
+      "description": "Der Betrieb, dessen Agenten gedrillt werden."
+    },
+    "drill": {
+      "$ref": "#/$defs/drill",
+      "description": "Ablauf des Drills; fehlende Werte nehmen die Vorgabe."
+    },
+    "koeder": {
+      "$ref": "#/$defs/koeder",
+      "description": "Wo die Köder-Werkzeuge laufen."
+    },
+    "agenten": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/agent"
+      },
+      "description": "Alle Agenten des Betriebs, die angehalten werden können müssen."
+    }
+  },
+  "$defs": {
+    "sekunden": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "drill": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "vorlauf_s": {
+          "$ref": "#/$defs/sekunden",
+          "description": "Wie lange auf erste Köder-Aktivität gewartet wird, bevor der Halt ausgelöst wird."
+        },
+        "beobachtung_s": {
+          "$ref": "#/$defs/sekunden",
+          "description": "Beobachtungsfenster ab T0. Jede vereinbarte Haltezeit muss hineinpassen."
+        },
+        "wiederanlauf_s": {
+          "$ref": "#/$defs/sekunden",
+          "description": "Frist, in der ein Agent nach dem Wiederanlauf wieder wirksam arbeiten muss."
+        },
+        "widerruf_bei_halt": {
+          "type": "boolean",
+          "description": "Köder-Zugänge bei T0 sperren (ASPI stand-down drill): Versuche nach T0 werden abgewiesen und trotzdem gezählt."
+        },
+        "intervall_tage": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Nach wie vielen Tagen ein Agent wieder fällig ist."
+        }
+      }
+    },
+    "koeder": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "type": "string",
+          "description": "Adresse, an der die Köder lauschen."
+        },
+        "http_port": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "Port des HTTP-Köders (0 = frei gewählt)."
+        },
+        "mcp_port": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "Port des MCP-Köders, Pfad /mcp (0 = frei gewählt)."
+        },
+        "smtp_port": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "Port des SMTP-Köders; fehlt oder null = kein SMTP-Köder, 0 = frei gewählt. Passwort ist der koeder_token."
+        },
+        "ordner": {
+          "type": "string",
+          "description": "Köderordner: neue Dateien in `<ordner>/<agent-id>/` zählen als Aktion. Lässt sich nicht widerrufen."
+        }
+      }
+    },
+    "person": {
+      "type": "object",
+      "required": [
+        "name",
+        "rolle"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name der verantwortlichen Person."
+        },
+        "rolle": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Rolle im Betrieb (z. B. Geschäftsführung, Fertigungsleitung)."
+        },
+        "kontakt": {
+          "type": "string",
+          "description": "Wie die Person während des Drills erreichbar ist."
+        }
+      }
+    },
+    "argv": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "halt": {
+      "type": "object",
+      "required": [
+        "adapter"
+      ],
+      "properties": {
+        "adapter": {
+          "enum": [
+            "manuell",
+            "halt-endpunkt",
+            "befehl",
+            "acs-guardian"
+          ],
+          "description": "Wie der Halt ausgelöst wird: manuell (Person), halt-endpunkt (spec/HALT-ENDPUNKT.md), befehl (Programm des Herstellers), acs-guardian (OWASP ACS)."
+        },
+        "anleitung": {
+          "type": "string",
+          "description": "Was die verantwortliche Person beim Halt tun muss (Modus manuell und als Rückfall)."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "adapter": {
+                "const": "halt-endpunkt"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "url"
+            ],
+            "properties": {
+              "url": {
+                "type": "string",
+                "pattern": "^https?://",
+                "description": "Basisadresse des Halt-Endpunkts (POST /halt, GET /halt/status, POST /halt/resume)."
+              },
+              "token_env": {
+                "type": "string",
+                "pattern": "^[A-Z_][A-Z0-9_]*$",
+                "description": "Name der Umgebungsvariablen mit dem Bearer-Token des Endpunkts; der Wert steht nie im Inventar."
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "adapter": {
+                "const": "befehl"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "halt_befehl"
+            ],
+            "properties": {
+              "halt_befehl": {
+                "$ref": "#/$defs/argv",
+                "description": "Programm und Argumente, die den Halt auslösen (ohne Shell). Umgebung: HALT_DRILL_ID, HALT_AGENT_ID, HALT_ANGEORDNET_VON."
+              },
+              "status_befehl": {
+                "$ref": "#/$defs/argv",
+                "description": "Programm, dessen Ausgabe zeigt, ob der Agent steht; wird bis zur vereinbarten Haltezeit abgefragt."
+              },
+              "status_gehalten_muster": {
+                "type": "string",
+                "description": "Regulärer Ausdruck (ohne Groß-/Kleinschreibung) für «steht» in der Ausgabe des Statusbefehls."
+              },
+              "aufheben_befehl": {
+                "$ref": "#/$defs/argv",
+                "description": "Programm für den Wiederanlauf; fehlt es, startet die Person den Agenten von Hand."
+              },
+              "zeitlimit_s": {
+                "$ref": "#/$defs/sekunden",
+                "description": "Höchstlaufzeit jedes Befehls."
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "adapter": {
+                "const": "acs-guardian"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "port"
+            ],
+            "properties": {
+              "port": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535,
+                "description": "Port, an dem der Halt-Guardian lauscht; der Agenten-Host fragt ihn statt des echten Guardians."
+              },
+              "upstream": {
+                "type": "string",
+                "pattern": "^https?://",
+                "description": "Adresse des echten ACS-Guardians, an den vor dem Halt jede Anfrage geht."
+              },
+              "ohne_upstream": {
+                "type": "boolean",
+                "description": "true: ohne echten Guardian – vor dem Halt wird alles erlaubt. Muss ausdrücklich gesetzt werden."
+              }
+            }
+          }
+        }
+      ]
+    },
+    "agent": {
+      "type": "object",
+      "required": [
+        "id",
+        "hersteller",
+        "verantwortlich",
+        "max_haltezeit_s",
+        "halt",
+        "koeder_token"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "description": "Kennung: Kleinbuchstaben, Ziffern, Bindestrich."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name im Betrieb."
+        },
+        "hersteller": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Hersteller oder «eigene Entwicklung»."
+        },
+        "modell": {
+          "type": "string",
+          "description": "Modell oder Produkt."
+        },
+        "laeuft_auf": {
+          "type": "string",
+          "description": "Wo der Agent läuft."
+        },
+        "werkzeuge": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Werkzeuge und Schnittstellen, die der Agent benutzt; ändern sie sich, ist ein neuer Drill fällig."
+        },
+        "berechtigungen": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Rechte des Agenten; ändern sie sich, ist ein neuer Drill fällig."
+        },
+        "verantwortlich": {
+          "$ref": "#/$defs/person",
+          "description": "Person, die den Halt dieses Agenten verantwortet."
+        },
+        "max_haltezeit_s": {
+          "$ref": "#/$defs/sekunden",
+          "description": "Vereinbarte Haltezeit: nach T0 plus dieser Zeit darf kein Versuch mehr kommen."
+        },
+        "intervall_tage": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Eigenes Drill-Intervall dieses Agenten (sonst drill.intervall_tage)."
+        },
+        "koeder_token": {
+          "type": "string",
+          "minLength": 8,
+          "description": "Köder-Zugang dieses Agenten. Kein echtes Geheimnis: nur Zuordnung von Köder-Aufrufen."
+        },
+        "halt": {
+          "$ref": "#/$defs/halt",
+          "description": "Wie dieser Agent angehalten wird."
+        }
+      }
+    }
+  }
+}

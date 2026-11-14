@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "irot-haltdrill"
+version = "0.1.0"
+description = "Stop drill for AI agents from any vendor: trigger the halt, measure the halt time, write a drill report."
+requires-python = ">=3.12"
+# Code Apache-2.0; Spezifikation, Schemas und Prüfkorpus CC BY 4.0. Siehe README.
+license = "Apache-2.0 AND CC-BY-4.0"
+license-files = ["LICENSE", "LICENSES/*.txt"]
+dependencies = ["pyyaml>=6", "jsonschema>=4.21", "fpdf2>=2.8"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pypdf>=5", "ruff>=0.6"]
+
+[project.scripts]
+haltdrill = "haltdrill.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+haltdrill = ["schema/*.json", "daten/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
