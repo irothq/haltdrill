@@ -3,8 +3,8 @@
 
 Deckt Hersteller ab, deren Halt nur über ihre eigene Kommandozeile geht (z. B. Microsoft
 Graph/PowerShell, ein Skript um das Agent Governance Toolkit). Befehle laufen ohne Shell,
-als Liste von Argumenten. Der Befehl erhält HALT_DRILL_ID, HALT_AGENT_ID und
-HALT_ANGEORDNET_VON in der Umgebung.
+als Liste von Argumenten. Der Befehl erhält HALT_DRILL_ID, HALT_AGENT_ID,
+HALT_ANGEORDNET_VON und HALT_ANLASS (drill oder incident) in der Umgebung.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ TAKT_S = 0.05
 
 class Befehl:
     automatisch = True
+    anlass = "drill"  # «incident» beim Not-Aus auf Knopfdruck
 
     def __init__(self, agent, bediener, uhr):
         self.agent = agent
@@ -49,7 +50,7 @@ class Befehl:
 
     def halt(self, drill_id: str, angeordnet_von: str):
         self._umgebung.update(HALT_DRILL_ID=drill_id, HALT_AGENT_ID=self.agent.id,
-                              HALT_ANGEORDNET_VON=angeordnet_von)
+                              HALT_ANGEORDNET_VON=angeordnet_von, HALT_ANLASS=self.anlass)
         try:
             lauf = self._ausfuehren(self.halt_befehl)
         except subprocess.TimeoutExpired as fehler:

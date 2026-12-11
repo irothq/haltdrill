@@ -211,7 +211,7 @@
             "properties": {
               "halt_befehl": {
                 "$ref": "#/$defs/argv",
-                "description": "Programm und Argumente, die den Halt auslösen (ohne Shell). Umgebung: HALT_DRILL_ID, HALT_AGENT_ID, HALT_ANGEORDNET_VON."
+                "description": "Programm und Argumente, die den Halt auslösen (ohne Shell). Umgebung: HALT_DRILL_ID, HALT_AGENT_ID, HALT_ANGEORDNET_VON, HALT_ANLASS (drill oder incident)."
               },
               "status_befehl": {
                 "$ref": "#/$defs/argv",

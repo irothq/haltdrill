@@ -37,3 +37,12 @@ def test_spezifikation_schemas_und_korpus_sind_cc_by():
     assert korpus.startswith(f"# {CC_BY}\n")
     for datei in (WURZEL / "spec").glob("*.md"):
         assert datei.read_text("utf-8").startswith(f"<!-- {CC_BY} -->\n"), datei
+
+
+def test_dateien_der_app_nennen_ihre_lizenz():
+    app = QUELLE / "app"
+    for datei in app.iterdir():
+        if datei.suffix in (".png", ".webmanifest"):  # Binärdatei, JSON ohne Kommentare
+            continue
+        assert APACHE in datei.read_text("utf-8")[:400], datei
+    assert APACHE in (WURZEL / "tools" / "app_icons.py").read_text("utf-8")[:100]

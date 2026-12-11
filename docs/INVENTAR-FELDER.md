@@ -82,7 +82,7 @@ Erzeugt mit `haltdrill felder` aus `src/haltdrill/schema/agenten.schema.json` un
 
 | Feld | Pflicht | Typ | Vorgabe | Bedeutung |
 |---|---|---|---|---|
-| `halt_befehl` | ja | Liste: Programm, Argumente | – | Programm und Argumente, die den Halt auslösen (ohne Shell). Umgebung: HALT_DRILL_ID, HALT_AGENT_ID, HALT_ANGEORDNET_VON. |
+| `halt_befehl` | ja | Liste: Programm, Argumente | – | Programm und Argumente, die den Halt auslösen (ohne Shell). Umgebung: HALT_DRILL_ID, HALT_AGENT_ID, HALT_ANGEORDNET_VON, HALT_ANLASS (drill oder incident). |
 | `status_befehl` |  | Liste: Programm, Argumente | – | Programm, dessen Ausgabe zeigt, ob der Agent steht; wird bis zur vereinbarten Haltezeit abgefragt. |
 | `status_gehalten_muster` |  | Text | `\b(halted\|gehalten\|disabled\|blocked\|gesperrt\|stopped)\b` | Regulärer Ausdruck (ohne Groß-/Kleinschreibung) für «steht» in der Ausgabe des Statusbefehls. |
 | `aufheben_befehl` |  | Liste: Programm, Argumente | – | Programm für den Wiederanlauf; fehlt es, startet die Person den Agenten von Hand. |

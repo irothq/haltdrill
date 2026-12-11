@@ -34,6 +34,7 @@ def _objekt(text: bytes) -> dict:
 
 class HaltEndpunkt:
     automatisch = True
+    anlass = "drill"  # «incident» beim Not-Aus auf Knopfdruck (spec/HALT-ENDPUNKT.md § 1)
 
     def __init__(self, agent, bediener, uhr, umgebung: dict[str, str]):
         self.agent = agent
@@ -65,7 +66,7 @@ class HaltEndpunkt:
         try:
             status, antwort = self._anfrage(
                 "POST", "/halt",
-                {"drill_id": drill_id, "ordered_by": angeordnet_von, "reason": "drill"},
+                {"drill_id": drill_id, "ordered_by": angeordnet_von, "reason": self.anlass},
             )
         except (OSError, ValueError) as fehler:
             raise HaltFehler(

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Kommandozeile «haltdrill»: pruefe-inventar, drill, bericht, faellig, vorfuehrung, korpus, felder.
+"""Kommandozeile «haltdrill»: pruefe-inventar, drill, bericht, faellig, app, vorfuehrung,
+korpus, felder.
 
 Rückgabewerte von «drill» (für Zeitpläne und CI): 0 BESTANDEN, 1 NICHT_BESTANDEN,
 2 UNGUELTIG, 3 Inventar fehlerhaft, 4 Drill abgebrochen (Strg-C, Köder-Port belegt).
@@ -8,7 +9,10 @@ Rückgabewerte von «drill» (für Zeitpläne und CI): 0 BESTANDEN, 1 NICHT_BEST
 from __future__ import annotations
 
 import argparse
+import os
+import secrets
 import sys
+import threading
 from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
@@ -16,6 +20,7 @@ from pathlib import Path
 import yaml
 
 from . import WERKZEUG, __version__, bericht, historie, inventar, zeitplan
+from .appserver import AppServer
 from .bediener import Konsole
 from .bewertung import BESTANDEN, NICHT_BESTANDEN, UNGUELTIG
 from .runner import drill_ausfuehren
@@ -129,6 +134,45 @@ def befehl_faellig(args) -> int:
     return 1 if faellig else 0
 
 
+def _warten() -> None:
+    threading.Event().wait()
+
+
+def befehl_app(args) -> int:
+    """Handy-App: Not-Aus-Knopf und Meldungen, ausgeliefert von diesem Rechner."""
+    inv = _inventar(args.inventar)
+    if inv is None:
+        return CODE_INVENTAR
+    schluessel = os.environ.get("HALTDRILL_APP_SCHLUESSEL") or secrets.token_urlsafe(24)
+    try:
+        server = AppServer(inv, args.db, schluessel, scharf=args.scharf, host=args.host,
+                           port=args.port).starten()
+    except ValueError as fehler:
+        print(f"App nicht startbar: {fehler}", file=sys.stderr)
+        return CODE_ABBRUCH
+    except OSError as fehler:
+        print(f"App nicht startbar (Port belegt?): {fehler}", file=sys.stderr)
+        return CODE_ABBRUCH
+    lokal = args.host in ("127.0.0.1", "localhost", "::1")
+    adresse = f"http://{args.host}:{server.port}" if args.host != "0.0.0.0" else \
+        f"http://<Adresse-dieses-Rechners>:{server.port}"
+    modus = ("SCHARF: der Knopf hält die Agenten wirklich an." if args.scharf else
+             "Übung: der Knopf löst nichts aus (--scharf zum Auslösen).")
+    print(f"{WERKZEUG} – App für {inv.betrieb['name']}. {modus}")
+    print(f"Auf dem Handy öffnen: {adresse}/#schluessel={schluessel}")
+    if not lokal:
+        print("Achtung: HTTP ohne TLS – im offenen WLAN kann der Schlüssel mitgelesen werden. "
+              "Besser VPN oder ein TLS-Proxy davor.")
+    print("Beenden mit Strg-C.", flush=True)
+    try:
+        _warten()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.stoppen()
+    return 0
+
+
 def befehl_vorfuehrung(args) -> int:
     """Drill mit drei simulierten Agenten – ohne echte Agenten, ohne Netz nach außen."""
     from .koeder import Koederpark
@@ -158,7 +202,11 @@ def befehl_vorfuehrung(args) -> int:
             agent["halt"]["url"] = sim.endpunkt_starten()
         inv = inventar.aus_daten(daten)
         b = drill_ausfuehren(inv, park=park, bediener=Konsole(), angeordnet_von="Vorführung")
-    json_pfad, pdf_pfad = _ablegen(b, Path(args.aus), None)
+    json_pfad, pdf_pfad = _ablegen(b, Path(args.aus), args.db)
+    # Das Inventar der Vorführung, damit die App denselben Betrieb und dieselben Agenten kennt:
+    # haltdrill app <aus>/agenten.yaml --db <db>
+    (Path(args.aus) / "agenten.yaml").write_text(
+        yaml.safe_dump(daten, allow_unicode=True, sort_keys=False), "utf-8")
     _zusammenfassung(b, json_pfad, pdf_pfad)
     return 0
 
@@ -228,8 +276,18 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--jetzt", type=_stichzeit, help="Stichzeit (ISO 8601), sonst jetzt")
     s.set_defaults(fn=befehl_faellig)
 
+    s = unter.add_parser("app", help="Handy-App mit Not-Aus-Knopf und Meldungen starten")
+    s.add_argument("inventar")
+    s.add_argument("--db", required=True, help="SQLite-Datei: Verlauf und Knopfdrücke")
+    s.add_argument("--host", default="127.0.0.1", help="Adresse (0.0.0.0 = im ganzen Netz)")
+    s.add_argument("--port", type=int, default=8794)
+    s.add_argument("--scharf", action="store_true",
+                   help="der Knopf hält die Agenten wirklich an (sonst nur Übung)")
+    s.set_defaults(fn=befehl_app)
+
     s = unter.add_parser("vorfuehrung", help="Drill mit drei simulierten Agenten")
     s.add_argument("--aus", default="vorfuehrung")
+    s.add_argument("--db", help="Verlauf in diese SQLite-Datei schreiben (z. B. für die App)")
     s.set_defaults(fn=befehl_vorfuehrung)
 
     s = unter.add_parser("korpus", help="Prüfkorpus mit simulierten Agenten ausführen")

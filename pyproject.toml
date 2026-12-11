@@ -22,7 +22,7 @@ haltdrill = "haltdrill.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-haltdrill = ["schema/*.json", "daten/*.yaml"]
+haltdrill = ["schema/*.json", "daten/*.yaml", "app/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

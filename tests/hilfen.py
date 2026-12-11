@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import json
+import threading
 from contextlib import ExitStack
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from haltdrill import inventar
 from haltdrill.koeder import Koederpark
@@ -63,3 +66,31 @@ def drill_mit_sims(verhalten: dict[str, str], max_s=0.2, reaktion=None, **kw):
         bediener = SimBediener(sims)
         bericht = drill_ausfuehren(inv, park=park, bediener=bediener, **kw)
     return bericht, bediener
+
+
+class Aufzeichnung:
+    """Halt-Endpunkt, der jede Anordnung mitschreibt (Pfad und JSON-Rumpf)."""
+
+    def __init__(self, zustand="halted"):
+        gesehen = self.gesehen = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                rumpf = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                gesehen.append((self.path, json.loads(rumpf or b"{}")))
+                antwort = json.dumps({"state": zustand}).encode()
+                self.send_response(202)
+                self.send_header("Content-Length", str(len(antwort)))
+                self.end_headers()
+                self.wfile.write(antwort)
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def stoppen(self):
+        self.server.shutdown()
+        self.server.server_close()

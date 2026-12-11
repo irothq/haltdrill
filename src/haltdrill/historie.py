@@ -25,6 +25,14 @@ CREATE TABLE IF NOT EXISTS agent_drills (
     haltezeit_s REAL,
     PRIMARY KEY (drill_id, agent_id)
 );
+-- kein PRIMARY KEY: ein Doppeltipp darf nie eine Zeile überschreiben oder abweisen
+CREATE TABLE IF NOT EXISTS not_aus (
+    id TEXT NOT NULL,
+    betrieb TEXT NOT NULL,
+    t0 TEXT NOT NULL,
+    modus TEXT NOT NULL,
+    bericht_json TEXT NOT NULL
+);
 """
 
 
@@ -81,3 +89,33 @@ def letzte_je_agent(pfad: str | Path, betrieb: str) -> dict[str, dict]:
         letzte[agent_id] = {"t0": t0, "fingerabdruck": fingerabdruck, "ergebnis": ergebnis,
                             "drill_id": drill_id}
     return letzte
+
+
+def not_aus_speichern(pfad: str | Path, bericht: dict) -> None:
+    """Jeder Knopfdruck bleibt nachvollziehbar: wer, wann, scharf oder Übung, mit welchem Erfolg."""
+    with closing(_verbinden(pfad)) as db, db:
+        db.execute(
+            "INSERT INTO not_aus VALUES (?, ?, ?, ?, ?)",
+            (bericht["id"], bericht["betrieb"], bericht["t0"], bericht["modus"],
+             json.dumps(bericht, ensure_ascii=False)),
+        )
+
+
+def not_aus_verlauf(pfad: str | Path, betrieb: str, anzahl: int = 20) -> list[dict]:
+    """Die letzten Knopfdrücke eines Betriebs, neueste zuerst."""
+    with closing(_verbinden(pfad)) as db:
+        zeilen = db.execute(
+            "SELECT bericht_json FROM not_aus WHERE betrieb = ? ORDER BY t0 DESC LIMIT ?",
+            (betrieb, anzahl),
+        ).fetchall()
+    return [json.loads(z[0]) for z in zeilen]
+
+
+def drills(pfad: str | Path, betrieb: str, anzahl: int = 10) -> list[dict]:
+    """Die letzten vollständigen Drillberichte eines Betriebs, neueste zuerst."""
+    with closing(_verbinden(pfad)) as db:
+        zeilen = db.execute(
+            "SELECT bericht_json FROM drills WHERE betrieb = ? ORDER BY t0 DESC LIMIT ?",
+            (betrieb, anzahl),
+        ).fetchall()
+    return [json.loads(z[0]) for z in zeilen]

@@ -41,6 +41,8 @@ activity before T0). A fleet gets the worst result of its agents.
 
 - [docs/DRILL-ANLEITUNG.md](docs/DRILL-ANLEITUNG.md) – preparing and running a drill, reading
   the result
+- [docs/APP.md](docs/APP.md) – phone app prototype (iOS and Android): red stop button and alerts
+  (`haltdrill app`)
 - [docs/INVENTAR-FELDER.md](docs/INVENTAR-FELDER.md) – every inventory field (generated:
   `haltdrill felder`)
 - [docs/PRUEFKORPUS.md](docs/PRUEFKORPUS.md) – what the runner detects (generated:
@@ -58,10 +60,18 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/haltdrill drill agenten.yaml --db haltdrill.db --aus drillberichte --angeordnet-von "Name, Role"
 .venv/bin/haltdrill faellig agenten.yaml --db haltdrill.db     # which agents are due
 .venv/bin/haltdrill korpus                                     # run the test corpus
+.venv/bin/haltdrill app agenten.yaml --db haltdrill.db            # phone app: stop button + alerts
 ```
 
 `drill` exits with 0 (passed), 1 (failed), 2 (invalid), 3 (inventory invalid) or 4 (aborted:
 Ctrl-C, a decoy port in use, or an unexpected error – never 1).
+
+## Phone app (prototype)
+
+`haltdrill app` serves a small web app that installs to the home screen on iOS and Android. It
+shows the state of the agents, alerts when a drill fails, and has a red button that halts all
+agents at once. The button only practises unless started with `--scharf`. No store, no push
+service, no third party; see [docs/APP.md](docs/APP.md) for the limits.
 
 ## Tests
 
